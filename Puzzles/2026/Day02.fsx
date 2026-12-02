@@ -34,4 +34,28 @@ let solve1 input =
     let input = getInput input |> Dump
     calcDistance input
 
-solve1 "Day02.txt"
+// solve1 "Day02.txt"
+
+let reorder (text:string) =
+    let byLetter = text |> Seq.groupBy id |> Seq.map (fun (g, items) -> g, items |> Seq.length) |> Map.ofSeq
+    let rearranged = 
+        new String('r', match byLetter |> Map.tryFind 'r' with | Some d -> d | None -> 0 ) 
+        + new String('v', match byLetter |> Map.tryFind 'v' with | Some d -> d | None -> 0 ) 
+        + new String('b', match byLetter |> Map.tryFind 'b' with | Some d -> d | None -> 0 )
+        + new String('g', match byLetter |> Map.tryFind 'g' with | Some d -> d | None -> 0 )
+        + new String('y', match byLetter |> Map.tryFind 'y' with | Some d -> d | None -> 0 )
+        + new String('o', match byLetter |> Map.tryFind 'o' with | Some d -> d | None -> 0 )
+    rearranged |> Dump
+
+let calcDistance2 = reorder >> calcDistance
+
+Check.That(calcDistance2 "rybryb").IsEqualTo(32L) 
+Check.That(calcDistance2 "vrvbvg").IsEqualTo(33L) 
+Check.That(calcDistance2 "groovyyoyo").IsEqualTo(55L)
+Check.That(calcDistance2 "roygbvroygbvroygbv").IsEqualTo(103)
+
+let solve2 input =
+    let input = getInput input |> Dump
+    calcDistance2 input
+
+solve2 "Day02.txt"
