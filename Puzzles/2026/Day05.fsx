@@ -20,17 +20,6 @@ type Button =
     | Replace of int64 * int64
     | Number of int64
 
-
-
-// let decToOct x =
-//     let mutable q = -1L
-//     let mutable r = -1L
-//     seq {
-//         while not(q = -1L) do
-//             q <- x / 8L
-//             r <- x % 8L
-//     }
-
 let apply button value =
     match (button,value) with 
     | Number n, 0L -> n
@@ -106,3 +95,43 @@ Check.That(solve1 "Day05_sample1.txt").IsEqualTo(4268L)
 
 #time on
 solve1 "Day05.txt"
+
+// Part 2
+
+let apply2 button value =
+    let next = apply button value
+    if next > 9999L then value else next
+
+// get set of untested buttons for current number, if current number is unknown, use the full set of buttons
+// for each untested button
+//   apply button to value, remove button from current number's set of untested buttons and recurse with new value
+open  System.Collections.Generic
+
+let solve2 name = 
+    let buttons = 
+        getInput name 
+        |> getButtonDefinition
+        |> Set.ofSeq
+
+    let visited = Dictionary<int64, Set<Button>>()
+
+    let rec pushButtons current =
+        match visited.TryGetValue current with
+        | false, _ -> visited[current] <- buttons
+        | _ -> ()
+
+        while visited[current].Count > 0 do
+            let b = visited[current] |> Seq.head
+            let newV = apply2 b current
+            visited[current] <- visited[current] |> Set.remove b
+            pushButtons newV
+
+        ()    
+    pushButtons 0L
+    visited |> Seq.sumBy (fun kvp -> kvp.Key)
+
+#time on
+Check.That(solve2 "Day05_sample1.txt").IsEqualTo(35332647L)
+
+#time on
+solve2 "Day05.txt"
