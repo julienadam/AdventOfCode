@@ -25,24 +25,28 @@ let print g =
 let inline print _ = ()
 #endif
 
+open System.Collections.Generic
+
 let fillGrid name : int[,]=
         // Get the input as a list of node pairs with both directions ex (a,b) and (b,a)
     let input = 
         getInput name 
         |> Seq.collect parseLine
-        
+    let sw = System.Diagnostics.Stopwatch.StartNew()
     // The input is a square grid so we can get the size with sqrt on the list of nodes
     let side = Math.Sqrt(input |> Seq.map fst |> Seq.distinct |> Seq.length |> float) |> int
     let groupedByNode = input |> Seq.groupBy fst |> Seq.map (fun (g, items) -> g, items |> Seq.map snd |> Set.ofSeq)
 
     // Find the corners, they have only two connections
-    let mutable corners = groupedByNode |> Seq.filter (fun (g, connections) -> connections |> Set.count = 2) |> Seq.map fst |> Set.ofSeq |> Dump
+    let mutable corners = groupedByNode |> Seq.filter (fun (g, connections) -> connections |> Set.count = 2) |> Seq.map fst |> Set.ofSeq
 
     // Find the edges, they have 3 connections
-    let mutable edges = groupedByNode |> Seq.filter (fun (g, connections) -> connections |> Set.count = 3) |> Seq.map fst |> Set.ofSeq |> Dump
+    let edges = new HashSet<int>(groupedByNode |> Seq.filter (fun (g, connections) -> connections |> Set.count = 3) |> Seq.map fst)
 
     // Find the center nodes, they have 4 connections
-    let mutable centerNodes = groupedByNode |> Seq.filter (fun (g, connections) -> connections |> Set.count = 4) |> Map.ofSeq
+    let centerNodes = new Dictionary<int, Set<int>>(groupedByNode |> Seq.filter (fun (g, connections) -> connections |> Set.count = 4) |> dict)
+    printfn $"Preparation phase {sw.Elapsed}"
+    sw.Restart()
 
     // if not(centerNodes.Count + corners.Count + edges.Count = side * side) then
     //     failwith $"Invalid number of filtered nodes"
@@ -58,7 +62,7 @@ let fillGrid name : int[,]=
     let mutable current = topLeftCorner
     for col = 1 to side - 2 do
         let next = findAdjacentEdge current
-        edges <- edges.Remove next
+        edges.Remove next |> ignore
         grid[0, col] <- next
         current <- next
         grid |> print
@@ -70,7 +74,7 @@ let fillGrid name : int[,]=
 
     for row = 1 to side - 2 do
         let next = findAdjacentEdge current
-        edges <- edges.Remove next
+        edges.Remove next |> ignore
         grid[row, side - 1] <- next
         current <- next
         grid |> print
@@ -82,7 +86,7 @@ let fillGrid name : int[,]=
     grid |> print
     for col = side - 2 downto 1 do
         let next = findAdjacentEdge current
-        edges <- edges.Remove next
+        edges.Remove next |> ignore
         grid[side - 1, col] <- next
         current <- next
         grid |> print
@@ -92,10 +96,12 @@ let fillGrid name : int[,]=
     grid[side - 1, 0] <- bottomLeft
     current <- bottomLeft
     grid |> print
-    
+    printfn $"Sides phase {sw.Elapsed}"
+    sw.Restart()
+
     for row = side - 2 downto 1 do
         let next = findAdjacentEdge current
-        edges <- edges.Remove next
+        edges.Remove next |> ignore
         grid[row, 0] <- next
         current <- next
         grid |> print
@@ -106,8 +112,11 @@ let fillGrid name : int[,]=
             let up = grid[row - 1, col]
             let result = centerNodes |> Seq.filter (fun kvp -> kvp.Value.Contains left && kvp.Value.Contains up) |> Seq.exactlyOne
             grid[row, col] <- result.Key
-            centerNodes <- centerNodes.Remove result.Key
+            centerNodes.Remove result.Key |> ignore
             grid |> print
+
+    printfn $"Center phase {sw.Elapsed}"
+    sw.Restart()
 
 #if DEBUG    
     grid |> Array2D.iter (fun x -> if x = 0 then failwithf "Should not have a zero at the end of the filling algorithm")
