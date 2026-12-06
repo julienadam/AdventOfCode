@@ -25,8 +25,8 @@ let print g =
 let inline print _ = ()
 #endif
 
-let solve1 name =
-    // Get the input as a list of node pairs with both directions ex (a,b) and (b,a)
+let fillGrid name : int[,]=
+        // Get the input as a list of node pairs with both directions ex (a,b) and (b,a)
     let input = 
         getInput name 
         |> Seq.collect parseLine
@@ -51,11 +51,11 @@ let solve1 name =
     let findAdjacentCorner here = input |> Seq.find (fun (a,b) -> a = here && corners.Contains b) |> snd
 
     let grid = Array2D.create side side 0
-    let c1 = corners |> Seq.head
-    grid[0,0] <- c1
-    corners <- corners |> Set.remove c1
+    let topLeftCorner = corners |> Seq.head
+    grid[0,0] <- topLeftCorner
+    corners <- corners |> Set.remove topLeftCorner
     grid |> print
-    let mutable current = c1
+    let mutable current = topLeftCorner
     for col = 1 to side - 2 do
         let next = findAdjacentEdge current
         edges <- edges.Remove next
@@ -63,10 +63,10 @@ let solve1 name =
         current <- next
         grid |> print
         
-    let c2 = findAdjacentCorner current
-    corners <- corners |> Set.remove c2
-    grid[0, side - 1] <- c2
-    current <- c2
+    let topRightCorner = findAdjacentCorner current
+    corners <- corners |> Set.remove topRightCorner
+    grid[0, side - 1] <- topRightCorner
+    current <- topRightCorner
 
     for row = 1 to side - 2 do
         let next = findAdjacentEdge current
@@ -75,10 +75,10 @@ let solve1 name =
         current <- next
         grid |> print
 
-    let c3 = findAdjacentCorner current
-    corners <- corners |> Set.remove c3
-    grid[side - 1, side - 1] <- c3
-    current <- c3
+    let bottomRight = findAdjacentCorner current
+    corners <- corners |> Set.remove bottomRight
+    grid[side - 1, side - 1] <- bottomRight
+    current <- bottomRight
     grid |> print
     for col = side - 2 downto 1 do
         let next = findAdjacentEdge current
@@ -87,10 +87,10 @@ let solve1 name =
         current <- next
         grid |> print
     
-    let c4 = findAdjacentCorner current
-    corners <- corners |> Set.remove c4
-    grid[side - 1, 0] <- c4
-    current <- c4
+    let bottomLeft = findAdjacentCorner current
+    corners <- corners |> Set.remove bottomLeft
+    grid[side - 1, 0] <- bottomLeft
+    current <- bottomLeft
     grid |> print
     
     for row = side - 2 downto 1 do
@@ -112,9 +112,49 @@ let solve1 name =
 #if DEBUG    
     grid |> Array2D.iter (fun x -> if x = 0 then failwithf "Should not have a zero at the end of the filling algorithm")
 #endif
+    grid
 
-    grid[side / 2, side / 2]
+let solve1 name =
+    let grid:int[,] = fillGrid name
+    let side = grid |> Array2D.length1
+    grid, grid[side / 2, side / 2]
 
-// Check.That(solve1 "Day06_sample1.txt").IsEqualTo(6)
+Check.That(solve1 "Day06_sample1.txt" |> snd).IsEqualTo(6)
+
 #time on 
-solve1 "Day06.txt"
+let gridFromPart1, solutionPart1 = solve1 "Day06.txt"
+printfn $"Part 1 : {solutionPart1}"
+
+let solve2 () =
+    let mutable grid:int[,] = gridFromPart1
+    // yield every rotation and mirrored version of the grid
+    let grids = seq {
+        for _ = 1 to 3 do
+            yield grid
+            grid <- grid |> Array2DTools.flipV
+            yield grid
+            grid <- grid |> Array2DTools.rotate
+    }
+
+    let r2026, c2026 = 
+        grids 
+        |> Seq.pick (fun g -> 
+            let r1,c1,_  = g |> Array2DTools.findi (fun _ _ v -> v = 1)
+            let r2,c2,_  = g |> Array2DTools.findi (fun _ _ v -> v = 2)
+            let r3,c3,_  = g |> Array2DTools.findi (fun _ _ v -> v = 3)
+            // The grid is rotated, flipped and also not at 0,0 so we need to check the positions of 
+            // lights 2 and 3 relative to the position of light 1
+            let offsetR = 47-r1
+            let offsetC = 30-c1
+            if r2+offsetR = 29 && r3+offsetR = 56 && c2+offsetC = 59 && c3+offsetC = 35 then
+                let r,c,_ = g |> Array2DTools.findi (fun _ _ v -> v = 2026)
+                // translate so that the result is in the solution's coordinate system
+                (r + offsetR, c + offsetC) |> Some
+            else
+                None
+        )
+            
+    printfn $"{r2026},{c2026}"
+
+#time on 
+solve2 ()
