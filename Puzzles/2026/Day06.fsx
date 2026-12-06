@@ -33,52 +33,32 @@ let fillGrid name : int[,]=
     let groupedByNode = new Dictionary<int, Set<int>>(input |> Seq.groupBy fst |> Seq.map (fun (g, items) -> g, items |> Seq.map snd |> Set.ofSeq) |> dict)
 
     let grid = Array2D.create side side 0
-    
+    // Fill from 0,0 using the first corner in the input
+    // filling every column left to right of every row to to bottom
     for r = 0 to side - 1 do
         for c= 0 to side - 1 do
-            // Top left corner
-            if c = 0 && r = 0 then
-                // Find a corner and place it at 0,0
-                let corner = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 2) |> Seq.head
-                grid[0,0] <- corner.Key
-            else
-                // first row
-                if r = 0 then
-                    // last column (corner)
-                    if c = side - 1 then
-                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 2 && kvp.Value |> Set.contains grid[r, c-1]) |> Seq.head
-                        grid[r,c] <- this.Key
-                    else // top edge
-                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 3 && kvp.Value |> Set.contains grid[r, c-1]) |> Seq.head
-                        grid[r,c] <- this.Key
-                // last row
-                else if r = side - 1 then
-                    // bottom left corner
-                    if c = 0 then
-                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 2 && kvp.Value |> Set.contains grid[r-1, c]) |> Seq.head
-                        grid[r,c] <- this.Key
-                    // bottom right corner
-                    else if c = side - 1 then
-                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 2 && kvp.Value |> Set.contains grid[r, c-1]) |> Seq.head
-                        grid[r,c] <- this.Key
-                    else // bottom edge
-                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 3 && kvp.Value |> Set.contains grid[r, c-1]) |> Seq.head
-                        grid[r,c] <- this.Key
-                // middle
-                else
-                    // left edge
-                    if c = 0 then
-                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 3 && kvp.Value |> Set.contains grid[r-1, c]) |> Seq.head
-                        grid[r,c] <- this.Key
-                    // right edge
-                    else if c = side - 1 then
-                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 3 && kvp.Value |> Set.contains grid[r, c-1] && kvp.Value |> Set.contains grid[r-1, c]) |> Seq.head
-                        grid[r,c] <- this.Key
-                    else // center
-                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 4 && kvp.Value |> Set.contains grid[r, c-1] && kvp.Value |> Set.contains grid[r-1, c]) |> Seq.head
-                        grid[r,c] <- this.Key
-            
-            groupedByNode.Remove grid[r,c] |> ignore
+            let result = 
+                match r,c with
+                // Top left corner
+                | 0, 0 ->                                   groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 2) |> Seq.head // Take the first corner we can find
+                // Top right corner
+                | 0, x when x = side - 1 ->                 groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 2 && kvp.Value |> Set.contains grid[r, c-1]) |> Seq.head
+                // Bottom left corner
+                | x, 0 when x = side - 1 ->                 groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 2 && kvp.Value |> Set.contains grid[r-1, c]) |> Seq.head
+                // Bottom right corner
+                | x, y when x = side - 1 && y = side - 1 -> groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 2 && kvp.Value |> Set.contains grid[r, c-1]) |> Seq.head
+                // Top edge
+                | 0, x when x < side - 1 ->                 groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 3 && kvp.Value |> Set.contains grid[r, c-1]) |> Seq.head
+                // Bottom edge
+                | x, _ when x = side - 1 ->                 groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 3 && kvp.Value |> Set.contains grid[r, c-1]) |> Seq.head
+                // Left edge
+                | _, 0 ->                                   groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 3 && kvp.Value |> Set.contains grid[r-1, c]) |> Seq.head
+                // Right edge
+                | _, x when x = side - 1 ->                 groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 3 && kvp.Value |> Set.contains grid[r, c-1] && kvp.Value |> Set.contains grid[r-1, c]) |> Seq.head
+                // Center
+                | _,_ ->                                    groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 4 && kvp.Value |> Set.contains grid[r, c-1] && kvp.Value |> Set.contains grid[r-1, c]) |> Seq.head
+            grid[r,c] <- result.Key          
+            groupedByNode.Remove result.Key |> ignore
     grid
 
 let solve1 name =
