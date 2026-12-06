@@ -16,111 +16,69 @@ let parseLine (l:string) =
     let f = from |> int
     to' |> splitIntList |> Seq.collect (fun t -> [f, t; t, f]) |> Set.ofSeq
 
-#if DEBUG
-let print g = 
-    printfn "Grid state"
-    printfn ""
-    g |> Array2DTools.printGridCustomStr (fun a -> ((sprintf $"{a}").PadLeft 5).PadRight 6) |> ignore
-#else
-let inline print _ = ()
-#endif
+// let print g = 
+//     printfn "Grid state"
+//     printfn ""
+//     g |> Array2DTools.printGridCustomStr (fun a -> ((sprintf $"{a}").PadLeft 5).PadRight 6) |> ignore
 
 open System.Collections.Generic
 
 let fillGrid name : int[,]=
-        // Get the input as a list of node pairs with both directions ex (a,b) and (b,a)
+    // Get the input as a list of node pairs with both directions ex (a,b) and (b,a)
     let input = 
         getInput name 
         |> Seq.collect parseLine
-    let sw = System.Diagnostics.Stopwatch.StartNew()
     // The input is a square grid so we can get the size with sqrt on the list of nodes
     let side = Math.Sqrt(input |> Seq.map fst |> Seq.distinct |> Seq.length |> float) |> int
-    let groupedByNode = input |> Seq.groupBy fst |> Seq.map (fun (g, items) -> g, items |> Seq.map snd |> Set.ofSeq)
-
-    // Find the corners, they have only two connections
-    let mutable corners = groupedByNode |> Seq.filter (fun (g, connections) -> connections |> Set.count = 2) |> Seq.map fst |> Set.ofSeq
-
-    // Find the edges, they have 3 connections
-    let edges = new HashSet<int>(groupedByNode |> Seq.filter (fun (g, connections) -> connections |> Set.count = 3) |> Seq.map fst)
-
-    // Find the center nodes, they have 4 connections
-    let centerNodes = new Dictionary<int, Set<int>>(groupedByNode |> Seq.filter (fun (g, connections) -> connections |> Set.count = 4) |> dict)
-    printfn $"Preparation phase {sw.Elapsed}"
-    sw.Restart()
-
-    // if not(centerNodes.Count + corners.Count + edges.Count = side * side) then
-    //     failwith $"Invalid number of filtered nodes"
-
-    let findAdjacentEdge here = input |> Seq.find (fun (a,b) -> a = here && edges.Contains b) |> snd
-    let findAdjacentCorner here = input |> Seq.find (fun (a,b) -> a = here && corners.Contains b) |> snd
+    let groupedByNode = new Dictionary<int, Set<int>>(input |> Seq.groupBy fst |> Seq.map (fun (g, items) -> g, items |> Seq.map snd |> Set.ofSeq) |> dict)
 
     let grid = Array2D.create side side 0
-    let topLeftCorner = corners |> Seq.head
-    grid[0,0] <- topLeftCorner
-    corners <- corners |> Set.remove topLeftCorner
-    grid |> print
-    let mutable current = topLeftCorner
-    for col = 1 to side - 2 do
-        let next = findAdjacentEdge current
-        edges.Remove next |> ignore
-        grid[0, col] <- next
-        current <- next
-        grid |> print
-        
-    let topRightCorner = findAdjacentCorner current
-    corners <- corners |> Set.remove topRightCorner
-    grid[0, side - 1] <- topRightCorner
-    current <- topRightCorner
-
-    for row = 1 to side - 2 do
-        let next = findAdjacentEdge current
-        edges.Remove next |> ignore
-        grid[row, side - 1] <- next
-        current <- next
-        grid |> print
-
-    let bottomRight = findAdjacentCorner current
-    corners <- corners |> Set.remove bottomRight
-    grid[side - 1, side - 1] <- bottomRight
-    current <- bottomRight
-    grid |> print
-    for col = side - 2 downto 1 do
-        let next = findAdjacentEdge current
-        edges.Remove next |> ignore
-        grid[side - 1, col] <- next
-        current <- next
-        grid |> print
     
-    let bottomLeft = findAdjacentCorner current
-    corners <- corners |> Set.remove bottomLeft
-    grid[side - 1, 0] <- bottomLeft
-    current <- bottomLeft
-    grid |> print
-    printfn $"Sides phase {sw.Elapsed}"
-    sw.Restart()
-
-    for row = side - 2 downto 1 do
-        let next = findAdjacentEdge current
-        edges.Remove next |> ignore
-        grid[row, 0] <- next
-        current <- next
-        grid |> print
-    
-    for row = 1 to side - 2 do
-        for col = 1 to side - 2 do
-            let left = grid[row, col - 1]
-            let up = grid[row - 1, col]
-            let result = centerNodes |> Seq.filter (fun kvp -> kvp.Value.Contains left && kvp.Value.Contains up) |> Seq.exactlyOne
-            grid[row, col] <- result.Key
-            centerNodes.Remove result.Key |> ignore
-            grid |> print
-
-    printfn $"Center phase {sw.Elapsed}"
-    sw.Restart()
-
-#if DEBUG    
-    grid |> Array2D.iter (fun x -> if x = 0 then failwithf "Should not have a zero at the end of the filling algorithm")
-#endif
+    for r = 0 to side - 1 do
+        for c= 0 to side - 1 do
+            // Top left corner
+            if c = 0 && r = 0 then
+                // Find a corner and place it at 0,0
+                let corner = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 2) |> Seq.head
+                grid[0,0] <- corner.Key
+            else
+                // first row
+                if r = 0 then
+                    // last column (corner)
+                    if c = side - 1 then
+                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 2 && kvp.Value |> Set.contains grid[r, c-1]) |> Seq.head
+                        grid[r,c] <- this.Key
+                    else // top edge
+                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 3 && kvp.Value |> Set.contains grid[r, c-1]) |> Seq.head
+                        grid[r,c] <- this.Key
+                // last row
+                else if r = side - 1 then
+                    // bottom left corner
+                    if c = 0 then
+                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 2 && kvp.Value |> Set.contains grid[r-1, c]) |> Seq.head
+                        grid[r,c] <- this.Key
+                    // bottom right corner
+                    else if c = side - 1 then
+                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 2 && kvp.Value |> Set.contains grid[r, c-1]) |> Seq.head
+                        grid[r,c] <- this.Key
+                    else // bottom edge
+                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 3 && kvp.Value |> Set.contains grid[r, c-1]) |> Seq.head
+                        grid[r,c] <- this.Key
+                // middle
+                else
+                    // left edge
+                    if c = 0 then
+                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 3 && kvp.Value |> Set.contains grid[r-1, c]) |> Seq.head
+                        grid[r,c] <- this.Key
+                    // right edge
+                    else if c = side - 1 then
+                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 3 && kvp.Value |> Set.contains grid[r, c-1] && kvp.Value |> Set.contains grid[r-1, c]) |> Seq.head
+                        grid[r,c] <- this.Key
+                    else // center
+                        let this = groupedByNode |> Seq.filter (fun kvp -> kvp.Value |> Set.count = 4 && kvp.Value |> Set.contains grid[r, c-1] && kvp.Value |> Set.contains grid[r-1, c]) |> Seq.head
+                        grid[r,c] <- this.Key
+            
+            groupedByNode.Remove grid[r,c] |> ignore
     grid
 
 let solve1 name =
