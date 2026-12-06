@@ -168,6 +168,13 @@ module Array2DTools =
             printfn ""
         grid
 
+    let printGridCustomStr dataToStr (grid:'a[,]) =
+        for i in [0..grid.GetLength(0) - 1] do
+            for j in [0..grid.GetLength(1) - 1] do
+                printf $"%s{dataToStr grid[i,j]}"
+            printfn ""
+        grid
+
     let printGridCustom2 dataToChar (grid:'a[,]) =
         for i in [0..grid.GetLength(0) - 1] do
             for j in [0..grid.GetLength(1) - 1] do
