@@ -34,41 +34,32 @@ Check.That(solve1 "Day08_sample1.txt").IsEqualTo("dceacbed")
 
 solve1 "Day08.txt"
 
+open System.Diagnostics
+
 let solve2 name =
+    let sw = Stopwatch.StartNew()
     let input = getInput name
     let seed = input[0].Substring(6)
     let start = 100000000000000L + (input[1].Substring(16) |> int64)
     let length = input[2].Substring(17) |> int
-    printfn $"Seed: {seed}"
-    printfn $"Start: {start}"
-    printfn $"Length: {length}"
 
-    let startPos step = (seed.Length |> int64) + step * (step - 1L) / 2L
-
-    // Precompute the start position of all steps
-    let max = start + (length |> int64)
-    let stepStartPositions = new System.Collections.Generic.List<int64>(
-        Seq.initInfinite id 
-        |> Seq.map (fun i -> if i = 0 then 0L else startPos i)
-        |> Seq.takeWhile (fun i -> i < max))
-    stepStartPositions.Add(startPos stepStartPositions.Count)
-    let stepStartPositions = stepStartPositions |> Seq.toArray
-    
-    // Find recursively the character at index
-    let rec findAt (index:int64) =
-        let step = (stepStartPositions |> Array.findIndex (fun i -> i > index)) - 1
-        match step |> int64, index - stepStartPositions[step] with
-        | 0L, idx -> 
-            seed[idx |> int]
-        | step, posInStep ->
-            let nextIndex = step - 1L + step - (posInStep + 1L)
+    let rec findAt (i:int64) = 
+        if i < seed.Length then 
+            seed[i |> int]
+        else 
+            // Use maths to get the current step
+            let s = seed.Length |> float
+            let i' = i |> float
+            let n = (Math.Sqrt(8.0*(i' - s) + 1.0) - 1.0) / 2.0 |> int64
+            let nextIndex = n * (n + 5L) / 2L - i + (seed.Length |> int64)
             findAt nextIndex
-
+        
     let mutable s = ""
     for i = 0 to length - 1 do
         let index = start + (i |> int64) - 1L
         s <- s + (findAt index).ToString()
-        printfn $"{s}"
+        // printfn $"{s}"
+    printfn $"Total {sw.Elapsed}"
     s
 
 Check.That(solve2 "Day08_sample1.txt").IsEqualTo "edebcaac"
