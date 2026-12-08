@@ -34,8 +34,6 @@ let solve1 input =
         |> Seq.map parseLine
         |> Map.ofSeq
 
-    // let shovel = input["SHOVEL"]
-
     let rec findPos location =
         let instruction = input[location]
         match instruction with
