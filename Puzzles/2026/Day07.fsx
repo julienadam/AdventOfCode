@@ -37,8 +37,8 @@ let solve1 input =
     // let shovel = input["SHOVEL"]
 
     let rec findPos location =
-        let location = input[location]
-        match location with
+        let instruction = input[location]
+        match instruction with
         | At(r,c) -> r,c
         | From(r,c,loc) ->
             let rLoc, cLoc = findPos loc
@@ -52,5 +52,53 @@ let solve1 input =
 
 Check.That(solve1 "Day07_sample1.txt").IsEqualTo((10185L,13797L))
 
-#time on
-solve1 "Day07.txt"
+#r "nuget: Microsoft.Z3"
+open Microsoft.Z3
+
+type Instruction2 =
+    | Location of string * int * int
+    | Offset of string * string * int * int
+    | Between of string * string * string
+
+let parse (line:string) =
+    match line.Split([|" "; ","|], StringSplitOptions.None) with
+    | [| a; "is"; "at"; x; y |] -> Location(a, x |> int, y |> int)
+    | [| a; "is"; x; y; "from"; b |] -> Offset(a, b, x |> int, y |> int)
+    | [| a; "is"; "between"; b; "and"; c |] -> Between(a, b, c)
+    | _ -> failwith "invalid"
+
+type Z3Point = 
+    { X: ArithExpr; Y: ArithExpr}
+    static member (+)(a: Z3Point, b: Z3Point) = { X = a.X + b.X; Y = a.Y + b.Y }
+    static member (*)(k: int, p: Z3Point) = { X = k * p.X; Y = k * p.Y }
+
+let solveZ3 target instructions =
+    use ctx = new Context()
+    use solver = ctx.MkSolver()
+    let var name = { X = ctx.MkRealConst $"{name}_x"; Y = ctx.MkRealConst $"{name}_y"}
+    let literal (x: int) (y: int) = { X = ctx.MkReal x; Y = ctx.MkReal y }
+    let (===) (a: Z3Point) (b: Z3Point) = ctx.MkAnd(ctx.MkEq(a.X, b.X), ctx.MkEq(a.Y, b.Y))
+    let toConstraint =
+        function
+        | Location(a, x, y) -> var a === literal x y
+        | Offset(a, b, dx, dy) -> var a === var b + literal dx dy
+        | Between(a, b, c) -> 2 * var a === var b + var c
+
+    solver.Assert(instructions |> Array.map toConstraint)
+
+    match solver.Check() with
+    | Status.SATISFIABLE ->
+        let model = solver.Model
+        let p = var target
+        let eval (e: ArithExpr) = (model.Eval(e, true) :?> RatNum).ToString() |> int
+        eval p.X, eval p.Y
+    | status -> failwith $"Solver returned: {status}"
+
+let part2 name = 
+    let input = 
+        getInput name
+        |> Array.map parse
+
+    solveZ3 "X" input
+
+part2 "Day07.txt"
