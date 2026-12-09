@@ -140,15 +140,14 @@ module Array2DTools =
     }
 
 
-    let tryPicki (filter: int -> int -> 'a -> Option<'b>) (grid: 'a[,]) =
-    seq {
-        for r = 0 to (grid |> Array2D.length1) - 1 do
-            for c = 0 to (grid |> Array2D.length2) - 1 do
-                let v = grid[r, c]
-                match filter r c v with
-                | Some b -> yield r, c, b
-                | None
-    }
+    let tryPicki (filter: int -> int -> 'a -> Option<'b>) (grid: 'a[,]) = seq {
+                                                                            for r = 0 to (grid |> Array2D.length1) - 1 do
+                                                                                for c = 0 to (grid |> Array2D.length2) - 1 do
+                                                                                    let v = grid[r, c]
+                                                                                    match filter r c v with
+                                                                                    | Some b -> yield r, c, b
+                                                                                    | None -> ()
+                                                                        }
 
 
     let filteri (filter: int -> int -> 'a -> bool) (grid:'a[,]) = seq {
