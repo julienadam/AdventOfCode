@@ -12,10 +12,10 @@
         <PackageReference Include="BenchmarkDotNet" Version="0.14.0" />
         <PackageReference Include="FSharp.Collections.ParallelSeq" Version="1.2.0" />
         <PackageReference Include="OptimizedPriorityQueue" Version="5.1.0" />
+        <Compile Include="Tools\Directions.fs" />
         <Compile Include="Tools\Array2DTools.fs" />
         <Compile Include="Tools\AStar.fs" />
         <Compile Include="Tools\Digits.fs" />
-        <Compile Include="Tools\Directions.fs" />
         <Compile Include="Tools\Distance.fs" />
         <Compile Include="Tools\MathEx.fs" />
         <Compile Include="Tools\Queues.fs" />

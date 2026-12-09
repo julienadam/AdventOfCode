@@ -98,6 +98,17 @@ module Array2DTools =
         if col < ((grid |> Array2D.length2) - 1) then
             yield grid[row, (col + 1)]
     }
+
+    let getAdjacentValuesWithDirs row col (grid:'a[,]) = seq {
+        if row > 0 then
+            yield Up, grid[(row - 1), col]
+        if row < ((grid |> Array2D.length1) - 1) then
+            yield Down, grid[(row + 1), col]
+        if col > 0 then
+            yield Left, grid[row, (col - 1)]
+        if col < ((grid |> Array2D.length2) - 1) then
+            yield Right, grid[row, (col + 1)]
+    }
     
     let getAdjacentValuesWithDiagonal row col (grid:'a[,]) = seq {
         yield! getAdjacentValues row col grid
@@ -127,6 +138,18 @@ module Array2DTools =
             for j = 0 to (array |> Array2D.length2) - 1 do
                 yield i,j, array[i,j]
     }
+
+
+    let tryPicki (filter: int -> int -> 'a -> Option<'b>) (grid: 'a[,]) =
+    seq {
+        for r = 0 to (grid |> Array2D.length1) - 1 do
+            for c = 0 to (grid |> Array2D.length2) - 1 do
+                let v = grid[r, c]
+                match filter r c v with
+                | Some b -> yield r, c, b
+                | None
+    }
+
 
     let filteri (filter: int -> int -> 'a -> bool) (grid:'a[,]) = seq {
                                                                       for r = 0 to (grid |> Array2D.length1) - 1 do
