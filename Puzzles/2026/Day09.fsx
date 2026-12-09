@@ -107,3 +107,55 @@ Check.That(solve1 "Day09_sample2.txt").IsEqualTo(1853455L)
 #time on
 solve1 "Day09.txt"
 
+let solve2 input =
+    let grid = getInput input
+
+    let setCell neighborList r c =
+        match neighborList with 
+        | [Up; Down] -> grid[r,c] <- '|'    
+        | [Down; Up] -> grid[r,c] <- '|'
+        | [Left; Right] -> grid[r,c] <- '-'
+        | [Right; Left] -> grid[r,c] <- '-'
+        | [Left; Up] -> grid[r,c] <- 'J'
+        | [Up; Left] -> grid[r,c] <- 'J'
+        | [Left; Down] -> grid[r,c] <- '7'
+        | [Down; Left] -> grid[r,c] <- '7'
+        | [Right; Down] -> grid[r,c] <- 'F'
+        | [Down; Right] -> grid[r,c] <- 'F'
+        | [Right; Up] -> grid[r,c] <- 'L'
+        | [Up; Right] -> grid[r,c] <- 'L'
+        | _ -> failwithf $"unmatched case {neighborList}"
+
+    let rec tryFill g =
+        let grid = g |> Array2D.copy
+        printfn "Filling"
+        let mutable modified = 0
+        grid |> Array2D.iteri (fun r c v -> 
+            if v = '.' then
+                let openNeighbours = 
+                    grid 
+                    |> Array2DTools.getAdjacentValuesWithDirs r c
+                    |> Seq.filter getOpenNeighbors
+                    |> List.ofSeq 
+        
+                if openNeighbours.Length = 1 then
+                    // invalid cell, this path is wrong
+                    
+                else  if openNeighbours.Length = 2 then
+                    modified <- modified + 1
+                    setCell (openNeighbours |> List.map fst) r c
+                else 
+                    let nonEmptyNeighbors = openNeighbours |> List.filter (fun (_,c) -> not (c = '.'))
+                    if nonEmptyNeighbors.Length = 2 then
+                        modified <- modified + 1
+                        setCell (nonEmptyNeighbors |> List.map fst) r c
+                        
+        )
+        // printfn $"{modified} tiles modified"
+        if modified > 0 then
+            tryFill grid
+    
+    tryFill ()
+    
+    grid |> printGrid 
+    grid |> gridCost
