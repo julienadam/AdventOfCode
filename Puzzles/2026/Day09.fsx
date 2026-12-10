@@ -41,10 +41,12 @@ let tileCost = function
     | 'J' -> 13L
     | _ -> 0L
 
+let positionedTileCost (r,c,v) = tileCost v * (1L + (r |> int64) + 1000L * (c |> int64))
+
 let gridCost grid = 
     grid
     |> enumArray2d
-    |> Seq.map (fun (r,c,v) -> tileCost v * (1L + (r |> int64) + 1000L * (c |> int64)))
+    |> Seq.map positionedTileCost
     |> Seq.sum
 
 let getInput name = 
@@ -69,7 +71,6 @@ let repair (grid:char[,]) =
         | _ -> failwithf $"unmatched case {neighborList}"
 
     let rec tryFill () =
-        printfn "Filling"
         let mutable modified = 0
         grid |> Array2D.iteri (fun r c v -> 
             if v = '.' then
@@ -109,111 +110,77 @@ Check.That(solve1 "Day09_sample2.txt").IsEqualTo(1853455L)
 #time on
 solve1 "Day09.txt"
 
-// Ideas :
-// 1 - reuse part 1, try to guess pieces and recurse from a guess until a solution is found or an impossibility is reached
-// 2 - try to form a path that loops and has a length of num undamaged cells by walking the grid from a known tile
-//     and backtracking when reaching a dead end.
-//     Optionally, do it from the result of part 1
+open System.Collections.Generic
 
-let solve2 name =
-    // Start from the repaired grid
+// New idea :
+// - run part1
+// - put all connected tiles in separate lists
+//   - select an non empty trace that is not already in the known sets
+//   - follow it both ways, get a list of connected tiles
+// - Actually find an non empty trace, follow it both ways and store both ends in a list
+// - find all pairs of two adjacent empty cells connected to both ends of the same set
+//   - distance between exit of start and exit of end point is 1
+// - the two points must NOT be connected so one of the exit traces can be deterministically deduced
+//   - for each point calculate the possibilities, 
+//   - taking into account the fact that they can't be connected to each other
+// - if one of the exit traces can be deduced
+//   - add the trace to the list and to the grid
+//   - if the trace connects to the end of another chain join them
+// - loop and hope this solves the problem ?
+
+
+// This is correct for the sample inputs but very much **NOT** for the full input
+
+let solve2 name = 
     let grid = getInput name |> repair
+    let chains = new List<(int*int)*(int * int)>()
+    let visited = new HashSet<int*int>()
 
-    // let (startR,startC,_) = 
-    //     grid 
-    //     |> findi (fun r c v -> match v with | '#' -> false | '.' -> false | _ -> true)
+    let exits tile =
+        match tile with
+        | '-' -> [|East;  West |]
+        | '|' -> [|North; South|]
+        | 'L' -> [|North; East |]
+        | 'J' -> [|North; West |]
+        | 'F' -> [|South; East |]
+        | '7' -> [|South; West |]
+        | _ -> failwithf $"Invalid tile {tile}"
 
-    // Size of the target path    
-    let targetSize = grid |> Array2DTools.countWhere(fun r c v -> match v with | '#' -> false | _ -> true)
+    let rec follow r c (dir:Direction) =
+        visited.Add(r, c) |> ignore
+        let nr,nc = dir.Move(r,c)
+        match grid[nr,nc] with
+        | '.'  -> r,c
+        | tile -> 
+            let nd = 
+                tile 
+                |> exits 
+                |> Seq.find (fun d -> not(visited.Contains(d.Move(nr, nc))))
+            follow nr nc nd
 
-    let rec walk steps (r,c) (dir:Direction) (path:Map<int*int,int*char>) =
-        if steps >= 32 then
-            printfn $"Path size {path.Count}"
-            path 
-            |> Seq.sortBy (fun kvp -> kvp.Value |> fst)
-            |> Seq.iter (fun kvp -> printfn $"Step {kvp.Value |> fst} recorded {kvp.Value |> snd} at {kvp.Key}")
-            
-            let g = Array2D.init (grid |> lenR) (grid |> lenC) (fun r c ->
-                if path.ContainsKey (r,c) then path[r,c] |> snd else '?'
-            )
-            g |> printGrid
-            
-        if r = 0 && c = 0 && steps = targetSize then
-            Some path
-        else
-            // r,c is where I am
-            // dir is the direction I'm going
-            // we start at 0,0 going south
+    let makeChain r c =
+        let tile = grid[r,c]
+        tile 
+        |> exits 
+        |> Array.map (fun dir -> follow r c dir) 
+        |> tupleize2
 
-            // compute the new location
-            // if theres a compatible circuit at r,c
-            //  mark the cell (r,c) as seen, compute the new location and direction and recurse
-            // e.g. I'm on 0,0 going South, there's a L at 1,0 -> mark 0,0 as seen, recuse at 1,0 East  
-            // if there is nothing '.'
-            //   mark the cell (r,c) as seen, compute all 3 possible new directions and recurse
+    grid |> Array2D.iteri (fun r c v ->
+        if not(visited.Contains (r,c)) then
+            match v with 
+            | '#' -> ()
+            | '.' -> ()
+            | _ -> 
+                // printfn $"finding chain containing {r},{c}"
+                let chain = makeChain r c
+                // printfn $"Found chain {chain}"
+                chains.Add chain 
+    )
 
-            let nr,nc = dir.Move (r,c)
-            if nr < 0 || nr > (grid |> maxR) || nc < 0 || nc > (grid |> maxC) then
-                None 
-            else if path.ContainsKey (nr,nc) then 
-                None
-            else
-                let nv = grid[nr,nc]
-                match nv,dir with
-                | '#', _ -> None
-                | '|', South -> walk (steps+1) (nr,nc) South (path.Add((r,c), (steps, grid[r,c])))
-                | 'L', South -> walk (steps+1) (nr,nc) East (path.Add((r,c), (steps, grid[r,c])))
-                | 'J', South -> walk (steps+1) (nr,nc) West (path.Add((r,c), (steps, grid[r,c])))
-                | '|', North -> walk (steps+1) (nr, nc) North (path.Add((r, c), (steps, grid[r, c])))
-                | 'F', North -> walk (steps+1) (nr, nc) East (path.Add((r, c), (steps, grid[r, c])))
-                | '7', North -> walk (steps+1) (nr, nc) West (path.Add((r, c), (steps, grid[r, c])))
-                | '-', West ->  walk (steps+1) (nr, nc) West (path.Add((r, c), (steps, grid[r, c])))
-                | 'F', West ->  walk (steps+1) (nr, nc) South (path.Add((r, c), (steps, grid[r, c])))
-                | 'L', West ->  walk (steps+1) (nr, nc) North (path.Add((r, c), (steps, grid[r, c])))
-                | '-', East ->  walk (steps+1) (nr, nc) East (path.Add((r, c), (steps, grid[r, c])))
-                | 'J', East ->  walk (steps+1) (nr, nc) North (path.Add((r, c), (steps, grid[r, c])))
-                | '7', East ->  walk (steps+1) (nr, nc) South (path.Add((r, c), (steps, grid[r, c])))
-                | '.', South -> 
-                    seq {
-                        yield walk (steps+1) (nr, nc) South (path.Add((r, c), (steps, '|')))
-                        yield walk (steps+1) (nr, nc) East (path.Add((r, c), (steps, 'L')))
-                        yield walk (steps+1) (nr, nc) West (path.Add((r, c), (steps, 'J')))
-                    } |> Seq.tryPick id
-                    // [South;East;West] |> List.tryPick (fun d -> walk (nr, nc) d (path.Add((r, c), grid[r, c])))
-                | '.', North -> 
-                    seq {
-                        yield walk (steps+1) (nr, nc) North (path.Add((r, c), (steps, '|')))
-                        yield walk (steps+1) (nr, nc) East (path.Add((r, c), (steps, 'F')))
-                        yield walk (steps+1) (nr, nc) West (path.Add((r, c), (steps, '7')))
-                    }
-                    |> Seq.tryPick id
-                    //[North;East;West] |> List.tryPick (fun d -> walk (nr, nc) d (path.Add((r, c), grid[r, c])))
-                | '.', East -> 
-                    seq {
-                        yield walk (steps+1) (nr, nc) East (path.Add((r, c), (steps, '-')))
-                        yield walk (steps+1) (nr, nc) North (path.Add((r, c), (steps, 'J')))
-                        yield walk (steps+1) (nr, nc) South (path.Add((r, c), (steps, '7')))
-                    }
-                    |> Seq.tryPick id
-                    // [East;North;South] |> List.tryPick (fun d -> walk (nr, nc) d (path.Add((r, c), grid[r, c])))
-                | '.', West -> 
-                    seq {
-                        yield walk (steps+1) (nr, nc) West (path.Add((r, c), (steps, '-')))
-                        yield walk (steps+1) (nr, nc) North (path.Add((r, c), (steps, 'L')))
-                        yield walk (steps+1) (nr, nc) South (path.Add((r, c), (steps, 'F')))
-                    }
-                    |> Seq.tryPick id
-                    // [West;North;South] |> List.tryPick (fun d -> walk (nr, nc) d (path.Add((r, c), grid[r, c])))
-                | _ -> None
-            
-    // 0,0 if always F, so we start the path going south
-    match walk 0 (0,0) South Map.empty with
-    | Some path ->  
-        path |> Seq.iter(fun kvp -> 
-            let r,c = kvp.Key
-            grid[r,c] <- kvp.Value |> snd)
-        grid |> gridCost
-    | None -> 
-        failwithf $"No path found"
+    
+
+    // for start, end' in chains do
+    //     printfn $"{start} <-> {end'}"
+    // ()
 
 solve2 "Day09_sample1.txt"
