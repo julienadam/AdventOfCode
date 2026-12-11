@@ -139,6 +139,8 @@ module Array2DTools =
                 yield i,j, array[i,j]
     }
 
+    let exists (filter:int * int * 'a -> bool) (grid: 'a[,]) = 
+        enumArray2d grid |> Seq.exists filter
 
     let tryPicki (filter: int -> int -> 'a -> Option<'b>) (grid: 'a[,]) = seq {
                                                                             for r = 0 to (grid |> Array2D.length1) - 1 do
