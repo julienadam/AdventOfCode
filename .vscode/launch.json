@@ -9,7 +9,7 @@
             "request": "launch",
             "preLaunchTask": "build",
             // Change this path to point to your entrypoint
-            "program": "${workspaceFolder}/bin/Debug/net10.0/AdventOfCode.dll",
+            "program": "${workspaceFolder}/bin/Debug/net11.0/AdventOfCode.dll",
             "args": [
                 // 
             ],

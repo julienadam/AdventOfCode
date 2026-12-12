@@ -92,7 +92,8 @@ module FullAStar =
                     let gScore = gScores.[current]
                     let next =
                         config.neighbors current 
-                        |> Seq.filter (fun n -> closedSet.Contains(n) = false)
+                        |> Seq.filter (fun n -> 
+                            not(closedSet.Contains(n)) && not (cameFrom |> Map.containsKey n))
                         |> Seq.fold (fun cameFrom neighbor ->
                             let tentativeGScore = gScore + config.gCost current neighbor
                             let neighborIsOpen = opens.Contains(neighbor)
@@ -101,13 +102,19 @@ module FullAStar =
                             else
                                 let ns = tentativeGScore + (config.fCost neighbor goal)
 
-                                if neighborIsOpen = false then 
+                                if not neighborIsOpen then 
+                                    // maybe check if already in there ? or is it ok ?
                                     enqueue neighbor ns
 
                                 gScores |> update neighbor tentativeGScore
                                 fScores |> update neighbor ns
-
-                                Map.add neighbor current cameFrom
+                                match cameFrom |> Map.tryFind neighbor with
+                                | Some _ -> 
+                                    for c in closedSet do
+                                        if c = neighbor then
+                                            printfn $"{c.GetHashCode()} {neighbor.GetHashCode()}"
+                                    failwithf $"Adding {neighbor} but was already in the path. Is it in the closed set ? {closedSet.Contains(neighbor)}"
+                                | None -> cameFrom |> Map.add neighbor current 
                             ) cameFrom
                     closedSet.Add(current) |> ignore
                     crawler next
