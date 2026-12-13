@@ -51,19 +51,19 @@ module FullAStar =
 
         // And a hash set for inclusion testing
         let opens = new HashSet<'a>()
-        opens.Add(start) |> ignore
+        opens.Add start |> ignore
 
         /// Dequeues from the priority queue and removes from set
         let dequeue () =
             match openSet.TryDequeue() with
             | false, _, _ -> None
             | true, x, _ -> 
-                opens.Remove(x) |> ignore
+                opens.Remove x |> ignore
                 Some x
 
         /// Enqueues on priority queue and adds to set
         let enqueue x score =
-            opens.Add(x) |> ignore
+            opens.Add x |> ignore
             openSet.Enqueue(x, score)
 
         let gScores = new Dictionary<'a, float>()
@@ -86,24 +86,24 @@ module FullAStar =
                 match dequeue () with
                 | None -> 
                     None
-                | Some current when isGoal(current) -> 
+                | Some current when isGoal current -> 
                     Some <| reconstructPath cameFrom current 
                 | Some current -> 
                     let gScore = gScores.[current]
                     let next =
                         config.neighbors current 
                         |> Seq.filter (fun n -> 
-                            not(closedSet.Contains(n)) && not (cameFrom |> Map.containsKey n))
+                            // candidate must not be in the closed list and should be in the states that were already traversed
+                            not(closedSet.Contains n) && not (cameFrom |> Map.containsKey n))
                         |> Seq.fold (fun cameFrom neighbor ->
                             let tentativeGScore = gScore + config.gCost current neighbor
-                            let neighborIsOpen = opens.Contains(neighbor)
+                            let neighborIsOpen = opens.Contains neighbor
                             if neighborIsOpen && tentativeGScore >= gScores.[neighbor] then 
                                 cameFrom
                             else
-                                let ns = tentativeGScore + (config.fCost neighbor goal)
+                                let ns = tentativeGScore + config.fCost neighbor goal
 
                                 if not neighborIsOpen then 
-                                    // maybe check if already in there ? or is it ok ?
                                     enqueue neighbor ns
 
                                 gScores |> update neighbor tentativeGScore
@@ -113,10 +113,10 @@ module FullAStar =
                                     for c in closedSet do
                                         if c = neighbor then
                                             printfn $"{c.GetHashCode()} {neighbor.GetHashCode()}"
-                                    failwithf $"Adding {neighbor} but was already in the path. Is it in the closed set ? {closedSet.Contains(neighbor)}"
+                                    failwithf $"Adding {neighbor} but was already in the path. Is it in the closed set ? {closedSet.Contains neighbor}"
                                 | None -> cameFrom |> Map.add neighbor current 
                             ) cameFrom
-                    closedSet.Add(current) |> ignore
+                    closedSet.Add current |> ignore
                     crawler next
 
         crawler Map.empty

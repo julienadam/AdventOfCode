@@ -121,7 +121,8 @@ let moveAllBotsToShelter (grids:char[,] array) =
         
     // Stores the distance to shelter for every step we already encountered
     let memoSteps = System.Collections.Generic.Dictionary<(int*((int*int)*(int*int))), int>()
-    
+    // OPTIMIZATION: store all points in the best path instead of just the start point
+
     let config : FullAStar.Config<(int * int) list> = {
         neighbors = getValidMoves
         gCost = fun _ _ -> 1.0
@@ -134,7 +135,7 @@ let moveAllBotsToShelter (grids:char[,] array) =
                     match memoSteps.TryGetValue((i,((r1,c1),(r2,c2)))) with
                     | true, d -> d
                     | false, _ ->
-                        let d = (stepsToShelter (r1,c1) (r2,c2) grids[i])
+                        let d = stepsToShelter (r1,c1) (r2,c2) grids[i]
                         memoSteps.Add((i,((r1,c1),(r2,c2))), d)
                         d)
             distances |> Seq.max |> float
