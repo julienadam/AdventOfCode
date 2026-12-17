@@ -6,12 +6,14 @@ module Ranges =
         End: int64
     }
     with
+        static member Create start end' = { Start = start; End = end' }
         member this.IsInRange x = x >= this.Start && x <= this.End
         member this.PositionInRange x = 
             match this.IsInRange x with
             | true -> Some (x - this.Start)
             | false -> None
         member this.Middle () = this.Start + (this.End - this.Start) / 2L
+        member this.Offset offset = { Start = this.Start + offset; End = this.End + offset }
         member this.Intersection other =
             if other.Start > this.End then
                 None
